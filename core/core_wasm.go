@@ -60,6 +60,10 @@ func MappingElection(provider Storer, item []byte, req *http.Request, validator 
 		}
 	}
 
+	var fallbackKey string
+
+	var fallbackItem *KeyIndex
+
 	for keyName, keyItem := range mapping.GetMapping() {
 		valid := true
 
@@ -116,7 +120,37 @@ func MappingElection(provider Storer, item []byte, req *http.Request, validator 
 				}
 			}
 		} else {
+			isFresh := time.Since(keyItem.GetFreshTime().AsTime()) < 0
+			// The map iteration order is random, but we want only the latest entry
+			isNewest := fallbackItem == nil || keyItem.GetStoredAt().AsTime().After(fallbackItem.GetStoredAt().AsTime())
+			if isFresh && isNewest {
+				fallbackKey, fallbackItem = keyName, keyItem
+			}
+
 			logger.Debugf("The stored key %s didn't match the current iteration key ETag %+v", keyName, validator)
+		}
+	}
+
+	// Mismatched client cache header must receive normal response from cache if exists
+	if resultStale == nil && fallbackItem != nil {
+		if fallbackResponseData := provider.Get(fallbackKey); fallbackResponseData != nil {
+			bufW := new(bytes.Buffer)
+			reader := lz4.NewReader(bytes.NewBuffer(fallbackResponseData))
+			_, _ = reader.WriteTo(bufW)
+
+			if resultFresh, e = http.ReadResponse(bufio.NewReader(bufW), req); e != nil {
+				logger.Errorf("An error occurred while reading response for the key %s: %v", fallbackKey, e)
+
+				return resultFresh, resultStale, e
+			}
+
+			validator.ResponseETag = fallbackItem.GetEtag()
+			// Since we have a fallback result, return Matched and set NotModified,
+			// so Souin would return cached response with 200 status
+			validator.Matched = true
+			validator.NotModified = false
+
+			logger.Debugf("The stored key %s is served in full, the request validators didn't match", fallbackKey)
 		}
 	}
 
