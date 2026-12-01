@@ -153,7 +153,7 @@ func (provider *Otter) SetMultiLevel(baseKey, variedKey string, value []byte, va
 		return err
 	}
 
-	inserted := provider.cache.Set(variedKey, compressed, duration)
+	inserted := provider.cache.Set(variedKey, compressed, duration+provider.stale)
 	if !inserted {
 		provider.logger.Errorf("Impossible to set value into Otter, too large for the cost function")
 
