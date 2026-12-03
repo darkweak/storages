@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strings"
 	"time"
 )
 
@@ -34,18 +35,20 @@ func ValidateETagFromHeader(etag string, validator *Revalidator) {
 
 	// If-None-Match
 	if validator.IfNoneMatchPresent {
-		for _, ifNoneMatch := range validator.IfNoneMatch {
-			// Asrterisk special char to match any of ETag
-			if ifNoneMatch == "*" {
-				validator.Matched = true
+		// Each header line may hold a comma separated list of entity tags.
+		for _, line := range validator.IfNoneMatch {
+			for tag := range strings.SplitSeq(line, ",") {
+				tag = strings.TrimSpace(tag)
+				if tag == "" {
+					continue
+				}
 
-				return
-			}
+				// Asterisk special char to match any of ETag
+				if tag == "*" || weakETagEqual(tag, validator.ResponseETag) {
+					validator.Matched = true
 
-			if ifNoneMatch == validator.ResponseETag {
-				validator.Matched = true
-
-				return
+					return
+				}
 			}
 		}
 
@@ -76,4 +79,9 @@ func ValidateETagFromHeader(etag string, validator *Revalidator) {
 			}
 		}
 	}
+}
+
+// weakETagEqual is the weak comparison of RFC 9110 13.1.2, the one If-None-Match uses.
+func weakETagEqual(a, b string) bool {
+	return strings.TrimPrefix(a, "W/") == strings.TrimPrefix(b, "W/")
 }
