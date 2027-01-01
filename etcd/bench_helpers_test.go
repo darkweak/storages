@@ -10,6 +10,7 @@ import (
 )
 
 const (
+	defaultAddress      = "http://etcd:2379"
 	benchListedEntries  = 200
 	benchDeletedEntries = 50
 )
@@ -23,7 +24,7 @@ func newBenchStorer(tb testing.TB) (core.Storer, string) {
 
 	address := os.Getenv("ETCD_ADDRESS")
 	if address == "" {
-		address = "http://etcd:2379"
+		address = defaultAddress
 	}
 
 	client, err := etcd.Factory(core.CacheProvider{
