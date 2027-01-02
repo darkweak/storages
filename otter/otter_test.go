@@ -2,7 +2,11 @@ package otter_test
 
 import (
 	"bytes"
+	"context"
+	"io"
 	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -181,5 +185,39 @@ func TestOtter_SetMultiLevel_LargeValue(t *testing.T) {
 	if len(retrieved) != len(largeValue) {
 		t.Errorf("Data truncation: expected %d bytes, got %d bytes (%.2f%%)",
 			len(largeValue), len(retrieved), float64(len(retrieved))/float64(len(largeValue))*100)
+	}
+}
+
+// TestOtter_SetMultiLevel_KeepsResponseDuringStaleWindow tests that a response is still served as stale once it is no longer fresh.
+func TestOtter_SetMultiLevel_KeepsResponseDuringStaleWindow(t *testing.T) {
+	client, err := otter.Factory(core.CacheProvider{}, zap.NewNop().Sugar(), 3*time.Second)
+	if err != nil {
+		t.Fatalf("Failed to create otter instance: %v", err)
+	}
+
+	key := "stale_window_test"
+	body := "stale body"
+	response := []byte("HTTP/1.1 200 OK\r\nContent-Length: " + strconv.Itoa(len(body)) + "\r\n\r\n" + body)
+
+	if err := client.SetMultiLevel(key, key, response, http.Header{}, "", time.Second, key); err != nil {
+		t.Fatalf("Failed to set the response: %v", err)
+	}
+
+	time.Sleep(2 * time.Second)
+
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil)
+
+	fresh, stale := client.GetMultiLevel(key, request, new(core.Revalidator))
+	if fresh != nil {
+		t.Fatal("the response should no longer be fresh")
+	}
+
+	if stale == nil {
+		t.Fatal("the response should still be served as stale within the stale window")
+	}
+
+	got, _ := io.ReadAll(stale.Body)
+	if string(got) != body {
+		t.Fatalf("the stale response returned the body %q", got)
 	}
 }
