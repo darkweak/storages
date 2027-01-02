@@ -10,6 +10,7 @@ import (
 )
 
 const (
+	defaultAddress      = "localhost:3320"
 	benchListedEntries  = 200
 	benchDeletedEntries = 50
 )
@@ -24,7 +25,7 @@ func newBenchStorer(tb testing.TB) (core.Storer, string) {
 
 	address := os.Getenv("OLRIC_ADDRESS")
 	if address == "" {
-		address = "localhost:3320"
+		address = defaultAddress
 	}
 
 	client, err := olric.Factory(core.CacheProvider{URL: address}, zap.NewNop().Sugar(), 0)

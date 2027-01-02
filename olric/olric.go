@@ -263,7 +263,7 @@ func (provider *Olric) SetMultiLevel(baseKey, variedKey string, value []byte, va
 		return err
 	}
 
-	if err := dmap.Put(context.Background(), variedKey, compressed, olric.EX(duration)); err != nil {
+	if err := dmap.Put(context.Background(), variedKey, compressed, olric.EX(duration+provider.stale)); err != nil {
 		provider.logger.Errorf("Impossible to set value into Olric, %v", err)
 
 		return err

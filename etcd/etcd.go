@@ -239,7 +239,7 @@ func (provider *Etcd) SetMultiLevel(baseKey, variedKey string, value []byte, var
 	)
 
 	group.Go(func() {
-		variedLease, variedErr = provider.Grant(provider.ctx, int64(duration.Seconds()))
+		variedLease, variedErr = provider.Grant(provider.ctx, int64((duration + provider.stale).Seconds()))
 	})
 	group.Go(func() {
 		mappingLease, mappingErr = provider.Grant(provider.ctx, int64((duration + provider.stale).Seconds()))

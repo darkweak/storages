@@ -267,7 +267,7 @@ func (provider *Simplefs) SetMultiLevel(baseKey, variedKey string, value []byte,
 	provider.mu.Lock()
 	defer provider.mu.Unlock()
 
-	_ = provider.cache.Set(variedKey, []byte(joinedFP), duration)
+	_ = provider.cache.Set(variedKey, []byte(joinedFP), duration+provider.stale)
 
 	mappingKey := core.MappingKeyPrefix + baseKey
 	item := provider.cache.Get(mappingKey)
@@ -602,9 +602,9 @@ func (provider *Simplefs) restoreMapping(mapping *core.StorageMapper) (pruned []
 		payload := filepath.Join(provider.path, url.PathEscape(variedKey))
 
 		// Reproduce the state a process that never stopped would be in: the
-		// entry lives until its fresh deadline, when the eviction removes the
+		// entry lives until its stale deadline, when the eviction removes the
 		// file it points to.
-		remaining := time.Until(keyIndex.GetFreshTime().AsTime())
+		remaining := time.Until(keyIndex.GetStaleTime().AsTime())
 		if remaining <= 0 {
 			if err := onEvict(payload); err != nil && !errors.Is(err, os.ErrNotExist) {
 				provider.logger.Errorf("impossible to remove the expired response %s: %#v", payload, err)
